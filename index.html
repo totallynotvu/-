@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>متابعة اللإنتاج</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <!-- SheetJS -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="workspace">
+
+    <header class="navbar">
+        <div class="brand">
+            <div class="dot"></div>
+            متابعة اللإنتاج
+        </div>
+
+        <div class="actions">
+            <label class="btn ghost">
+                Upload
+                <input type="file" id="excelFile" accept=".xlsx,.xls">
+            </label>
+            <!-- Add this in your toolbar -->
+            <input type="file" id="excelFile" accept=".xlsx, .xls" />
+            <button class="btn primary" onclick="addColumn()">Add Column</button>
+            <button class="btn danger" onclick="deleteActiveRow()">Delete Row</button>
+            <button class="btn danger" onclick="deleteActiveColumn()">Delete Column</button>
+            <button class="btn ghost" onclick="addRow()">Add Row</button>
+            <button class="btn ghost" onclick="addSheet()">New Sheet</button>
+            <button class="btn danger" onclick="deleteSheet()">Delete Sheet</button>
+            <button class="btn primary" onclick="exportExcel()">Export</button>
+            <button class="btn ghost" onclick="toggleTheme()">Theme</button>
+        </div>
+    </header>
+
+    <div class="sheet-tabs" id="sheetTabs"></div>
+
+    <div class="grid-area">
+        <table id="excelTable"></table>
+    </div>
+
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
