@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>متابعة الإنتاج</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@300;400;600&family=Barlow+Condensed:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f; --surface: #111418; --surface2: #181c22; --border: #1e2530;
+    --accent: #e8b13a; --accent2: #3ab8e8; --red: #e84a3a; --green: #3ae89a;
+    --orange: #e8743a; --text: #c8d0dc; --text-dim: #5a6478; --text-bright: #eef2f8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'Barlow Condensed', sans-serif; min-height: 100vh; overflow-x: hidden; }
+  body::before { content: ''; position: fixed; inset: 0; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E"); pointer-events: none; z-index: 9999; opacity: 0.4; }
+
+  header { display: flex; align-items: center; justify-content: space-between; padding: 16px 32px; border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 100; flex-wrap: wrap; gap: 10px; }
+  .logo { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 4px; color: var(--accent); }
+  .logo span { color: var(--text-dim); font-size: 12px; font-family: 'JetBrains Mono', monospace; display: block; letter-spacing: 2px; margin-top: -4px; }
+  .header-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  select.ctrl { background: var(--bg); border: 1px solid var(--border); color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 8px 14px; letter-spacing: 1px; cursor: pointer; outline: none; transition: border-color .2s; }
+  select.ctrl:hover, select.ctrl:focus { border-color: var(--accent); }
+
+  .btn { background: var(--accent); color: #000; border: none; font-family: 'Bebas Neue', sans-serif; font-size: 16px; letter-spacing: 2px; padding: 8px 20px; cursor: pointer; transition: all .2s; display: inline-block; }
+  .btn:hover { background: #f5c85c; transform: translateY(-1px); }
+  .btn.secondary { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
+  .btn.secondary:hover { background: var(--accent); color: #000; }
+  .btn.danger { background: var(--red); color: #fff; }
+  .btn.danger:hover { background: #ff5f4f; transform: translateY(-1px); }
+  .btn.sm { font-size: 12px; padding: 5px 12px; letter-spacing: 1px; }
+  .btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text-dim); font-family: 'Barlow Condensed', sans-serif; font-size: 13px; letter-spacing: 1px; }
+  .btn.ghost:hover { border-color: var(--accent); color: var(--accent); background: transparent; transform: none; }
+
+  .main { display: grid; grid-template-columns: 260px 1fr; min-height: calc(100vh - 61px); }
+  aside { background: var(--surface); border-right: 1px solid var(--border); padding: 24px 0; position: sticky; top: 61px; height: calc(100vh - 61px); overflow-y: auto; }
+  .nav-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 3px; color: var(--text-dim); padding: 0 24px 8px; text-transform: uppercase; }
+  .nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 24px; cursor: pointer; transition: all .15s; border-left: 3px solid transparent; font-size: 15px; font-weight: 600; letter-spacing: 1px; color: var(--text-dim); }
+  .nav-item:hover { background: var(--surface2); color: var(--text); border-left-color: var(--border); }
+  .nav-item.active { background: var(--surface2); color: var(--accent); border-left-color: var(--accent); }
+  .nav-item .icon { font-size: 18px; width: 24px; text-align: center; }
+  .sidebar-divider { height: 1px; background: var(--border); margin: 16px 24px; }
+  .sidebar-stat { padding: 7px 24px; font-family: 'JetBrains Mono', monospace; font-size: 10px; display: flex; justify-content: space-between; color: var(--text-dim); }
+  .sidebar-stat .val { font-weight: 600; }
+
+  .content { padding: 32px; overflow-y: auto; }
+  .page { display: none; }
+  .page.active { display: block; animation: fadeIn .3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .page-title { font-family: 'Bebas Neue', sans-serif; font-size: 42px; letter-spacing: 3px; color: var(--text-bright); line-height: 1; margin-bottom: 4px; }
+  .page-subtitle { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-dim); letter-spacing: 2px; margin-bottom: 28px; }
+
+  /* VEHICLES */
+  .vehicles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .vehicle-card { background: var(--surface); border: 1px solid var(--border); padding: 20px; position: relative; overflow: hidden; transition: border-color .2s, transform .2s; }
+  .vehicle-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .vc-stripe { position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .vc-num { font-family: 'Bebas Neue', sans-serif; font-size: 26px; letter-spacing: 2px; color: var(--text-bright); }
+  .vc-type { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-dim); letter-spacing: 2px; margin-bottom: 12px; }
+  .vc-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-dim); margin-bottom: 4px; gap: 8px; }
+  .vc-row span { color: var(--text); text-align: right; font-size: 11px; }
+  .status-badge { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 2px; padding: 4px 10px; margin-top: 12px; text-transform: uppercase; border: 1px solid; }
+  .vc-actions { display: flex; gap: 8px; margin-top: 14px; }
+
+  /* FILTER BAR */
+  .filter-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+  .filter-bar input { background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 8px 12px; outline: none; transition: border-color .2s; }
+  .filter-bar input:focus { border-color: var(--accent); }
+  .tag-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { padding: 4px 12px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1px; cursor: pointer; border: 1px solid var(--border); transition: all .15s; color: var(--text-dim); background: transparent; }
+  .tag.active, .tag:hover { border-color: var(--accent); color: var(--accent); background: rgba(232,177,58,.05); }
+
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 1000; display: none; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); width: 540px; max-width: 95vw; max-height: 90vh; overflow-y: auto; animation: slideUp .3s ease; }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; border-bottom: 1px solid var(--border); }
+  .modal-title { font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: 2px; color: var(--text-bright); }
+  .modal-close { background: none; border: none; color: var(--text-dim); font-size: 22px; cursor: pointer; transition: color .2s; }
+  .modal-close:hover { color: var(--red); }
+  .modal-body { padding: 24px; }
+  .modal-footer { display: flex; gap: 12px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid var(--border); }
+
+  .form-group { margin-bottom: 18px; }
+  .form-label { display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 2px; color: var(--text-dim); margin-bottom: 6px; text-transform: uppercase; }
+  .form-input, .form-select, .form-textarea { width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 10px 14px; outline: none; transition: border-color .2s; }
+  .form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--accent); }
+  .form-textarea { resize: vertical; min-height: 80px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  /* REPORTS */
+  .reports-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-bottom: 32px; }
+  .report-card { background: var(--surface); border: 1px solid var(--border); padding: 24px 20px; position: relative; overflow: hidden; }
+  .report-card::after { content: ''; position: absolute; bottom: 0; right: 0; width: 60px; height: 60px; background: radial-gradient(circle, rgba(232,177,58,.08) 0%, transparent 70%); }
+  .report-icon { font-size: 28px; margin-bottom: 12px; }
+  .report-value { font-family: 'Bebas Neue', sans-serif; font-size: 44px; letter-spacing: 2px; color: var(--accent); line-height: 1; margin-bottom: 4px; }
+  .report-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase; }
+  .chart-section { background: var(--surface); border: 1px solid var(--border); padding: 24px; margin-bottom: 20px; }
+  .chart-title { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 2px; color: var(--text-bright); margin-bottom: 20px; }
+  .bar-chart { display: flex; align-items: flex-end; gap: 6px; height: 140px; overflow-x: auto; padding-bottom: 4px; }
+  .bar-group { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; min-width: 36px; }
+  .bar { width: 100%; background: linear-gradient(180deg, var(--accent), rgba(232,177,58,.3)); border-top: 2px solid var(--accent); min-height: 4px; }
+  .bar:hover { opacity: .7; }
+  .bar-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text-dim); text-align: center; }
+  .bar-val { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--accent); }
+  .status-breakdown { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .sb-card { background: var(--surface); border: 1px solid var(--border); padding: 16px; text-align: center; }
+  .sb-val { font-family: 'Bebas Neue', sans-serif; font-size: 36px; letter-spacing: 2px; }
+  .sb-lab { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 2px; color: var(--text-dim); }
+
+  /* SETTINGS */
+  .settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 24px; }
+  .settings-card { background: var(--surface); border: 1px solid var(--border); padding: 24px; }
+  .settings-card-title { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 2px; color: var(--text-bright); margin-bottom: 4px; }
+  .settings-card-sub { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--text-dim); letter-spacing: 2px; margin-bottom: 18px; }
+  .item-list { list-style: none; margin-bottom: 16px; }
+  .item-list li { padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .item-list li:last-child { border-bottom: none; }
+  .item-row { display: flex; align-items: center; gap: 8px; }
+  .item-color-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .item-name { flex: 1; font-size: 14px; color: var(--text); }
+  .item-edit-row { display: none; margin-top: 8px; gap: 6px; align-items: center; }
+  .item-edit-row.active { display: flex; }
+  .item-edit-row input { flex: 1; background: var(--bg); border: 1px solid var(--accent); color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 6px 10px; outline: none; }
+  .add-item-row { display: flex; gap: 8px; margin-top: 4px; }
+  .add-item-row input { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 8px 12px; outline: none; transition: border-color .2s; }
+  .add-item-row input:focus { border-color: var(--accent); }
+  .color-swatches { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .swatch { width: 22px; height: 22px; cursor: pointer; border: 2px solid transparent; transition: border-color .15s; flex-shrink: 0; }
+  .swatch.selected { border-color: #fff; outline: 1px solid #666; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--green); color: var(--green); font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 1px; padding: 12px 20px; z-index: 9000; transform: translateY(80px); opacity: 0; transition: all .3s; max-width: 320px; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* SAVE INDICATOR */
+  .save-indicator { display: flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1px; color: var(--text-dim); transition: color .3s; }
+  .save-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-dim); transition: background .3s; flex-shrink: 0; }
+  .save-indicator.saved .save-dot { background: var(--green); animation: pulse 1s ease; }
+  .save-indicator.saved { color: var(--green); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* DATA MANAGEMENT CARD */
+  .data-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .data-info { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text-dim); margin-bottom: 14px; line-height: 1.8; }
+  .data-info span { color: var(--accent); }
+  .danger-zone { margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(232,74,58,.2); }
+  .danger-zone-label { font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 2px; color: var(--red); margin-bottom: 10px; opacity: .7; }
+
+  .empty { text-align: center; padding: 60px 20px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 2px; }
+  .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.3; }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+
+  @media (max-width: 768px) {
+    .main { grid-template-columns: 1fr; }
+    aside { display: none; }
+    .form-row { grid-template-columns: 1fr; }
+    header { padding: 12px 16px; }
+    .content { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">متابعة الإنتاج <span>// VEHICLE REPAIR MANAGEMENT SYSTEM</span></div>
+  <div class="header-controls">
+    <div class="save-indicator" id="saveIndicator">
+      <div class="save-dot"></div><span id="saveLabel">NO SAVE</span>
+    </div>
+    <select class="ctrl" id="buildingSelect" onchange="filterBuilding()"><option value="">ALL BUILDINGS</option></select>
+    <button class="btn" onclick="openAddModal()">+ ADD VEHICLE</button>
+  </div>
+</header>
+
+<div class="main">
+  <aside>
+    <div class="nav-label">Navigation</div>
+    <div class="nav-item active" onclick="showPage('vehicles',this)"><span class="icon">🚗</span> Current Vehicles</div>
+    <div class="nav-item" onclick="showPage('reports',this)"><span class="icon">📊</span> Reports & Analytics</div>
+    <div class="nav-item" onclick="showPage('settings',this)"><span class="icon">⚙️</span> Settings</div>
+    <div class="sidebar-divider"></div>
+    <div class="nav-label">Live Stats</div>
+    <div class="sidebar-stat"><span>TOTAL VEHICLES</span><span class="val" id="sb-total" style="color:var(--accent)">0</span></div>
+    <div id="sb-status-list"></div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-stat"><span>AVG REPAIR TIME</span><span class="val" id="sb-avg" style="color:var(--accent)">—</span></div>
+  </aside>
+
+  <div class="content">
+
+    <!-- VEHICLES PAGE -->
+    <div class="page active" id="page-vehicles">
+      <div class="page-title">CURRENT VEHICLES</div>
+      <div class="page-subtitle">// REAL-TIME STATUS — ALL ASSIGNED UNITS</div>
+      <div class="filter-bar">
+        <input type="text" placeholder="Search vehicle #, engineer..." id="searchInput" oninput="renderVehicles()" style="min-width:200px;">
+        <div class="tag-row" id="statusFilterTags"></div>
+      </div>
+      <div class="vehicles-grid" id="vehiclesGrid"></div>
+    </div>
+
+    <!-- REPORTS PAGE -->
+    <div class="page" id="page-reports">
+      <div class="page-title">REPORTS & ANALYTICS</div>
+      <div class="page-subtitle">// COMMAND OVERVIEW — MANAGERIAL DASHBOARD</div>
+      <div class="reports-grid" id="reportsGrid"></div>
+      <div class="status-breakdown" id="statusBreakdown"></div>
+      <div class="chart-section">
+        <div class="chart-title">VEHICLES PER BUILDING</div>
+        <div class="bar-chart" id="buildingChart"></div>
+      </div>
+      <div class="chart-section">
+        <div class="chart-title">DAILY INTAKE — LAST 7 DAYS</div>
+        <div class="bar-chart" id="dailyChart"></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS PAGE -->
+    <div class="page" id="page-settings">
+      <div class="page-title">SETTINGS</div>
+      <div class="page-subtitle">// ADD, RENAME, OR REMOVE BUILDINGS · VEHICLE TYPES · STATUSES</div>
+      <div class="settings-grid">
+
+        <div class="settings-card">
+          <div class="settings-card-title">🏢 Buildings</div>
+          <div class="settings-card-sub">// CLICK EDIT TO RENAME</div>
+          <ul class="item-list" id="buildings-list"></ul>
+          <div class="add-item-row">
+            <input type="text" id="new-building" placeholder="New building name..." onkeydown="if(event.key==='Enter') addBuilding()" />
+            <button class="btn sm" onclick="addBuilding()">ADD</button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">🚗 Vehicle Types</div>
+          <div class="settings-card-sub">// CLICK EDIT TO RENAME</div>
+          <ul class="item-list" id="types-list"></ul>
+          <div class="add-item-row">
+            <input type="text" id="new-type" placeholder="New vehicle type..." onkeydown="if(event.key==='Enter') addType()" />
+            <button class="btn sm" onclick="addType()">ADD</button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">📋 Repair Statuses</div>
+          <div class="settings-card-sub">// CLICK EDIT TO RENAME</div>
+          <ul class="item-list" id="statuses-list"></ul>
+          <div class="add-item-row">
+            <input type="text" id="new-status" placeholder="New status name..." onkeydown="if(event.key==='Enter') addStatus()" />
+            <button class="btn sm" onclick="addStatus()">ADD</button>
+          </div>
+          <div style="margin-top:14px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--text-dim);letter-spacing:2px;margin-bottom:6px;">COLOR FOR NEW STATUS</div>
+          <div class="color-swatches" id="colorSwatches"></div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">💾 Data Management</div>
+          <div class="settings-card-sub">// SAVE · EXPORT · IMPORT · RESET</div>
+          <div class="data-info" id="dataInfo">Loading...</div>
+
+          <div class="data-actions">
+            <button class="btn sm" onclick="saveNow()">💾 SAVE NOW</button>
+            <button class="btn sm secondary" onclick="exportData()">⬇ EXPORT JSON</button>
+            <label class="btn sm secondary" style="cursor:pointer">⬆ IMPORT JSON<input type="file" accept=".json" onchange="importData(event)" style="display:none"></label>
+          </div>
+
+          <div class="danger-zone">
+            <div class="danger-zone-label">// DANGER ZONE</div>
+            <button class="btn sm danger" onclick="resetToDefaults()">↺ RESET TO DEFAULTS</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- VEHICLE MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOuter(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">REGISTER NEW VEHICLE</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="f-id" />
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Vehicle Number *</label>
+          <input class="form-input" id="f-num" placeholder="e.g. VH-0042" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Vehicle Type *</label>
+          <select class="form-select" id="f-type"></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Date of Entry *</label>
+          <input class="form-input" id="f-date" type="date" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Building</label>
+          <select class="form-select" id="f-building"></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Engineer in Charge</label>
+        <input class="form-input" id="f-eng" placeholder="Engineer name" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Type of Fault *</label>
+        <input class="form-input" id="f-fault" placeholder="Describe the fault..." />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Repair Status *</label>
+        <select class="form-select" id="f-status"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notes</label>
+        <textarea class="form-textarea" id="f-notes" placeholder="Additional notes..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn secondary" onclick="closeModal()">CANCEL</button>
+      <button class="btn" onclick="saveVehicle()">SAVE VEHICLE</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+let buildings    = [];
+let vehicleTypes = [];
+let statuses     = [];
+let vehicles     = [];
+let nextId=9, nextBId=11, nextSId=5;
+
+const PALETTE = ['#e8743a','#3ab8e8','#3ae89a','#e84a3a','#e8b13a','#a64de8','#e84a8c','#4de8c2','#e8d83a','#8ce83a'];
+let selectedColor = PALETTE[0];
+let filterSt='', filterBld='';
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+const getBld  = id => buildings.find(x=>x.id===id);
+const getSt   = id => statuses.find(x=>x.id===id);
+const bldName = id => { const b=getBld(id); return b?b.name:id; };
+const stName  = id => { const s=getSt(id);  return s?s.name:id; };
+const stColor = id => { const s=getSt(id);  return s?s.color:'#5a6478'; };
+const fmtDate = d  => d ? new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+
+function toast(msg, err=false) {
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.style.borderColor=err?'var(--red)':'var(--green)';
+  t.style.color=err?'var(--red)':'var(--green)';
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// ── NAV ───────────────────────────────────────────────────────────────────────
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  el.classList.add('active');
+  renderAll();
+}
+
+// ── FILTERS ───────────────────────────────────────────────────────────────────
+function renderFilterTags() {
+  document.getElementById('statusFilterTags').innerHTML =
+    `<button class="tag ${filterSt===''?'active':''}" onclick="setStatusFilter('')">ALL</button>` +
+    statuses.map(s=>`<button class="tag ${filterSt===s.id?'active':''}" onclick="setStatusFilter('${s.id}')">${s.name.toUpperCase()}</button>`).join('');
+}
+function setStatusFilter(st){ filterSt=st; renderFilterTags(); renderVehicles(); }
+function filterBuilding(){ filterBld=document.getElementById('buildingSelect').value; renderVehicles(); }
+
+function populateHeaderSelects() {
+  const bs=document.getElementById('buildingSelect');
+  const saved=bs.value;
+  bs.innerHTML='<option value="">ALL BUILDINGS</option>'+
+    buildings.map(b=>`<option value="${b.id}" ${saved===b.id?'selected':''}>${b.name.toUpperCase()}</option>`).join('');
+}
+
+function populateFormSelects(v=null) {
+  document.getElementById('f-type').innerHTML =
+    '<option value="">Select Type</option>'+vehicleTypes.map(t=>`<option ${v&&v.type===t?'selected':''}>${t}</option>`).join('');
+  document.getElementById('f-building').innerHTML =
+    '<option value="">Select Building</option>'+buildings.map(b=>`<option value="${b.id}" ${v&&v.building===b.id?'selected':''}>${b.name}</option>`).join('');
+  document.getElementById('f-status').innerHTML =
+    statuses.map(s=>`<option value="${s.id}" ${v&&v.status===s.id?'selected':''}>${s.name}</option>`).join('');
+}
+
+// ── VEHICLES PAGE ─────────────────────────────────────────────────────────────
+function getFiltered() {
+  const q=document.getElementById('searchInput').value.toLowerCase();
+  return vehicles.filter(v=>
+    (!filterSt||v.status===filterSt) &&
+    (!filterBld||v.building===filterBld) &&
+    (!q||v.num.toLowerCase().includes(q)||(v.engineer||'').toLowerCase().includes(q))
+  );
+}
+
+function renderVehicles() {
+  renderFilterTags();
+  const grid=document.getElementById('vehiclesGrid');
+  const list=getFiltered();
+  if(!list.length){
+    grid.innerHTML='<div class="empty"><div class="empty-icon">🚧</div>NO VEHICLES MATCH CURRENT FILTERS</div>';
+    return;
+  }
+  grid.innerHTML=list.map(v=>{
+    const c=stColor(v.status);
+    const opts=statuses.map(s=>`<option value="${s.id}" ${v.status===s.id?'selected':''}>${s.name}</option>`).join('');
+    return `<div class="vehicle-card">
+      <div class="vc-stripe" style="background:${c}"></div>
+      <div class="vc-num">${v.num}</div>
+      <div class="vc-type">${v.type}${v.building?' // '+bldName(v.building).toUpperCase():''}</div>
+      <div class="vc-row">Entry Date <span>${fmtDate(v.date)}</span></div>
+      <div class="vc-row">Engineer <span>${v.engineer||'—'}</span></div>
+      <div class="vc-row">Building <span>${v.building?bldName(v.building):'—'}</span></div>
+      <div class="vc-row">Fault <span>${v.fault}</span></div>
+      <div class="status-badge" style="color:${c};background:${c}18;border-color:${c}44">${stName(v.status)}</div>
+      <div class="vc-actions">
+        <select class="form-select" style="flex:1;font-size:11px;padding:6px 8px" onchange="changeStatus(${v.id},this.value)">${opts}</select>
+        <button class="btn sm ghost" onclick="openEditModal(${v.id})">EDIT</button>
+        <button class="btn sm danger" onclick="deleteVehicle(${v.id})">DEL</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function changeStatus(id, st) {
+  const v=vehicles.find(x=>x.id===id);
+  if(v){ v.status=st; renderAll(); toast('Status → '+stName(st)); }
+}
+
+function deleteVehicle(id) {
+  if(!confirm('Remove this vehicle from the system?')) return;
+  vehicles=vehicles.filter(v=>v.id!==id);
+  renderAll();
+  toast('Vehicle removed.');
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+function openAddModal() {
+  populateFormSelects();
+  document.getElementById('modal-title').textContent='REGISTER NEW VEHICLE';
+  document.getElementById('f-id').value='';
+  ['f-num','f-fault','f-eng','f-notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-date').value=new Date().toISOString().split('T')[0];
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function openEditModal(id) {
+  const v=vehicles.find(x=>x.id===id); if(!v) return;
+  populateFormSelects(v);
+  document.getElementById('modal-title').textContent='EDIT VEHICLE — '+v.num;
+  document.getElementById('f-id').value=v.id;
+  document.getElementById('f-num').value=v.num;
+  document.getElementById('f-date').value=v.date;
+  document.getElementById('f-eng').value=v.engineer||'';
+  document.getElementById('f-fault').value=v.fault;
+  document.getElementById('f-notes').value=v.notes||'';
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal(){ document.getElementById('modalOverlay').classList.remove('open'); }
+function closeModalOuter(e){ if(e.target===document.getElementById('modalOverlay')) closeModal(); }
+
+function saveVehicle() {
+  const num  =document.getElementById('f-num').value.trim();
+  const type =document.getElementById('f-type').value;
+  const date =document.getElementById('f-date').value;
+  const fault=document.getElementById('f-fault').value.trim();
+  const st   =document.getElementById('f-status').value;
+  if(!num||!type||!date||!fault||!st){ toast('⚠ Fill all required fields.',true); return; }
+  const data={
+    num, type, date, fault, status:st,
+    building: document.getElementById('f-building').value,
+    engineer: document.getElementById('f-eng').value,
+    notes:    document.getElementById('f-notes').value,
+  };
+  const editId=document.getElementById('f-id').value;
+  if(editId){
+    const i=vehicles.findIndex(v=>v.id==editId);
+    if(i!==-1) vehicles[i]={...vehicles[i],...data};
+    toast('✓ Vehicle updated.');
+  } else {
+    vehicles.push({id:nextId++,...data});
+    toast('✓ Vehicle '+num+' registered.');
+  }
+  closeModal();
+  renderAll();
+}
+
+// ── REPORTS ───────────────────────────────────────────────────────────────────
+function calcAvgTime() {
+  const done=vehicles.filter(v=>v.status==='repaired'||v.status==='delivered');
+  if(!done.length) return null;
+  return Math.round(done.reduce((a,v)=>a+Math.round((Date.now()-new Date(v.date))/86400000),0)/done.length);
+}
+
+function renderReports() {
+  const bySt=id=>vehicles.filter(v=>v.status===id).length;
+  const completed=statuses.filter(s=>s.id==='repaired'||s.id==='delivered').reduce((a,s)=>a+bySt(s.id),0);
+  const avg=calcAvgTime();
+
+  // Find most occupied building
+  const bldCounts=buildings.map(b=>({name:b.name,cnt:vehicles.filter(v=>v.building===b.id).length}));
+  const maxBld=bldCounts.reduce((a,b)=>b.cnt>a.cnt?b:a,{cnt:0,name:'—'});
+
+  document.getElementById('reportsGrid').innerHTML=`
+    <div class="report-card"><div class="report-icon">🚗</div><div class="report-value">${vehicles.length}</div><div class="report-label">Total Vehicles</div></div>
+    <div class="report-card"><div class="report-icon">✅</div><div class="report-value" style="color:var(--green)">${completed}</div><div class="report-label">Completed</div></div>
+    <div class="report-card"><div class="report-icon">⏱️</div><div class="report-value" style="color:var(--accent2);font-size:32px">${avg?avg+' Days':'—'}</div><div class="report-label">Avg Repair Time</div></div>
+    <div class="report-card"><div class="report-icon">🏢</div><div class="report-value" style="color:var(--red);font-size:26px;line-height:1.1">${maxBld.cnt?maxBld.name:'—'}</div><div class="report-label">Most Congested Building</div></div>`;
+
+  document.getElementById('statusBreakdown').innerHTML=
+    statuses.map(s=>`<div class="sb-card"><div class="sb-val" style="color:${s.color}">${bySt(s.id)}</div><div class="sb-lab">${s.name}</div></div>`).join('');
+
+  // Building chart
+  const counts=buildings.map(b=>vehicles.filter(v=>v.building===b.id).length);
+  const bMax=Math.max(...counts,1);
+  document.getElementById('buildingChart').innerHTML=
+    buildings.map((b,i)=>`<div class="bar-group"><div class="bar-val">${counts[i]}</div><div class="bar" style="height:${Math.round((counts[i]/bMax)*110)+4}px"></div><div class="bar-label">${b.name.replace('Building ','#')}</div></div>`).join('');
+
+  // Daily chart
+  const days=[];
+  for(let i=6;i>=0;i--){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    const str=d.toISOString().split('T')[0];
+    days.push({lbl:d.toLocaleDateString('en',{weekday:'short'}),cnt:vehicles.filter(v=>v.date===str).length});
+  }
+  const dMax=Math.max(...days.map(d=>d.cnt),1);
+  document.getElementById('dailyChart').innerHTML=
+    days.map(d=>`<div class="bar-group"><div class="bar-val">${d.cnt}</div><div class="bar" style="height:${Math.round((d.cnt/dMax)*110)+4}px"></div><div class="bar-label">${d.lbl}</div></div>`).join('');
+}
+
+// ── SIDEBAR ───────────────────────────────────────────────────────────────────
+function updateSidebar() {
+  document.getElementById('sb-total').textContent=vehicles.length;
+  document.getElementById('sb-status-list').innerHTML=
+    statuses.map(s=>`<div class="sidebar-stat"><span>${s.name.toUpperCase()}</span><span class="val" style="color:${s.color}">${vehicles.filter(v=>v.status===s.id).length}</span></div>`).join('');
+  const avg=calcAvgTime();
+  document.getElementById('sb-avg').textContent=avg?avg+'D':'—';
+}
+
+// ── SETTINGS — LIST ITEM HELPER ───────────────────────────────────────────────
+function makeListItem(label, colorDot, onEdit, onDelete) {
+  const li=document.createElement('li');
+  const row=document.createElement('div'); row.className='item-row';
+  if(colorDot){ const dot=document.createElement('div'); dot.className='item-color-dot'; dot.style.background=colorDot; row.appendChild(dot); }
+  const nameSpan=document.createElement('div'); nameSpan.className='item-name'; nameSpan.textContent=label; row.appendChild(nameSpan);
+  const editBtn=document.createElement('button'); editBtn.className='btn sm ghost'; editBtn.textContent='EDIT'; row.appendChild(editBtn);
+  const delBtn=document.createElement('button'); delBtn.className='btn sm danger'; delBtn.textContent='✕'; row.appendChild(delBtn);
+  const editRow=document.createElement('div'); editRow.className='item-edit-row';
+  const inp=document.createElement('input'); inp.type='text'; inp.value=label;
+  const saveBtn=document.createElement('button'); saveBtn.className='btn sm'; saveBtn.textContent='SAVE';
+  editRow.appendChild(inp); editRow.appendChild(saveBtn);
+  li.appendChild(row); li.appendChild(editRow);
+  editBtn.onclick=()=>{ const open=editRow.classList.contains('active'); nameSpan.style.display=open?'':'none'; editRow.classList.toggle('active',!open); if(!open) inp.focus(); };
+  saveBtn.onclick=()=>{ const v=inp.value.trim(); if(!v) return; nameSpan.textContent=v; nameSpan.style.display=''; editRow.classList.remove('active'); onEdit(v); };
+  inp.onkeydown=e=>{ if(e.key==='Enter') saveBtn.click(); };
+  delBtn.onclick=onDelete;
+  return li;
+}
+
+// ── SETTINGS — BUILDINGS ──────────────────────────────────────────────────────
+function renderSettingsBuildings() {
+  const ul=document.getElementById('buildings-list'); ul.innerHTML='';
+  buildings.forEach(b=>ul.appendChild(makeListItem(b.name, null,
+    v=>{ b.name=v; renderAll(); toast('Building renamed.'); },
+    ()=>deleteBuilding(b.id)
+  )));
+}
+function addBuilding() {
+  const v=document.getElementById('new-building').value.trim();
+  if(!v){ toast('Enter a building name.',true); return; }
+  buildings.push({id:'B'+(nextBId++),name:v});
+  document.getElementById('new-building').value='';
+  renderAll(); toast('Building added: '+v);
+}
+function deleteBuilding(id) {
+  const inUse=vehicles.some(v=>v.building===id);
+  if(inUse&&!confirm('Vehicles are assigned here. Remove anyway?')) return;
+  buildings=buildings.filter(b=>b.id!==id);
+  vehicles.forEach(v=>{ if(v.building===id) v.building=''; });
+  renderAll(); toast('Building removed.');
+}
+
+// ── SETTINGS — VEHICLE TYPES ──────────────────────────────────────────────────
+function renderSettingsTypes() {
+  const ul=document.getElementById('types-list'); ul.innerHTML='';
+  vehicleTypes.forEach((t,i)=>ul.appendChild(makeListItem(t, null,
+    v=>{ vehicleTypes[i]=v; renderAll(); toast('Type renamed.'); },
+    ()=>{ if(!confirm('Remove type "'+vehicleTypes[i]+'"?')) return; vehicleTypes.splice(i,1); renderAll(); toast('Type removed.'); }
+  )));
+}
+function addType() {
+  const v=document.getElementById('new-type').value.trim();
+  if(!v){ toast('Enter a type name.',true); return; }
+  vehicleTypes.push(v);
+  document.getElementById('new-type').value='';
+  renderAll(); toast('Type added: '+v);
+}
+
+// ── SETTINGS — STATUSES ───────────────────────────────────────────────────────
+function renderSettingsStatuses() {
+  const ul=document.getElementById('statuses-list'); ul.innerHTML='';
+  statuses.forEach(s=>ul.appendChild(makeListItem(s.name, s.color,
+    v=>{ s.name=v; renderAll(); toast('Status renamed.'); },
+    ()=>deleteStatus(s.id)
+  )));
+  document.getElementById('colorSwatches').innerHTML=PALETTE.map(c=>
+    `<div class="swatch ${selectedColor===c?'selected':''}" style="background:${c}" onclick="selectColor('${c}')"></div>`
+  ).join('');
+}
+function selectColor(c){ selectedColor=c; renderSettingsStatuses(); }
+function addStatus() {
+  const v=document.getElementById('new-status').value.trim();
+  if(!v){ toast('Enter a status name.',true); return; }
+  statuses.push({id:'st'+(nextSId++),name:v,color:selectedColor});
+  document.getElementById('new-status').value='';
+  renderAll(); toast('Status added: '+v);
+}
+function deleteStatus(id) {
+  if(statuses.length<=1){ toast('Must keep at least one status.',true); return; }
+  const inUse=vehicles.some(v=>v.status===id);
+  if(inUse&&!confirm('Vehicles have this status. Remove anyway?')) return;
+  statuses=statuses.filter(s=>s.id!==id);
+  vehicles.forEach(v=>{ if(v.status===id) v.status=statuses[0].id; });
+  renderAll(); toast('Status removed.');
+}
+
+function renderSettings() {
+  renderSettingsBuildings();
+  renderSettingsTypes();
+  renderSettingsStatuses();
+  renderDataInfo();
+}
+
+// ── MASTER RENDER ─────────────────────────────────────────────────────────────
+function renderAll() {
+  populateHeaderSelects();
+  renderFilterTags();
+  renderVehicles();
+  updateSidebar();
+  renderReports();
+  renderSettings();
+  saveData(); // auto-save on every change
+}
+
+// ── PERSISTENCE ───────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'fleetops_v1';
+
+const DEFAULT_STATE = {
+  buildings: [
+    {id:'B1',name:'Building 1'},{id:'B2',name:'Building 2'},{id:'B3',name:'Building 3'},
+    {id:'B4',name:'Building 4'},{id:'B5',name:'Building 5'},{id:'B6',name:'Building 6'},
+    {id:'B7',name:'Building 7'},{id:'B8',name:'Building 8'},{id:'B9',name:'Building 9'},
+    {id:'B10',name:'Building 10'},
+  ],
+  vehicleTypes: ['Car','MRAP','Armored Vehicle','Truck','APC','Humvee','Motorcycle'],
+  statuses: [
+    {id:'repair',name:'Under Repair',color:'#e8743a'},
+    {id:'awaiting',name:'Awaiting Spare Parts',color:'#3ab8e8'},
+    {id:'repaired',name:'Repaired',color:'#3ae89a'},
+    {id:'delivered',name:'Delivered',color:'#5a6478'},
+  ],
+  vehicles: [
+    {id:1,num:'VH-0017',type:'MRAP',date:'2026-02-10',building:'B1',engineer:'Cpt. Hassan',fault:'Engine failure, coolant leak',status:'repair',notes:''},
+    {id:2,num:'VH-0033',type:'Armored Vehicle',date:'2026-02-12',building:'B3',engineer:'Sgt. Khalid',fault:'Transmission damage',status:'awaiting',notes:'Waiting for gearbox parts'},
+    {id:3,num:'VH-0005',type:'Car',date:'2026-02-05',building:'B2',engineer:'Lt. Omar',fault:'Brake system failure',status:'repaired',notes:'Ready for inspection'},
+    {id:4,num:'VH-0041',type:'Truck',date:'2026-02-08',building:'B5',engineer:'Cpt. Youssef',fault:'Suspension damage',status:'delivered',notes:''},
+    {id:5,num:'VH-0022',type:'Humvee',date:'2026-02-14',building:'B4',engineer:'Sgt. Hassan',fault:'Electrical system short',status:'repair',notes:''},
+    {id:6,num:'VH-0009',type:'APC',date:'2026-02-13',building:'B7',engineer:'Maj. Farid',fault:'Track assembly broken',status:'awaiting',notes:'Critical spare parts ordered'},
+    {id:7,num:'VH-0055',type:'MRAP',date:'2026-02-15',building:'B1',engineer:'Cpt. Hassan',fault:'Turret mechanism jam',status:'repair',notes:''},
+    {id:8,num:'VH-0018',type:'Motorcycle',date:'2026-01-28',building:'B9',engineer:'Pvt. Ahmad',fault:'Chain and sprocket wear',status:'delivered',notes:''},
+  ],
+  nextId: 9, nextBId: 11, nextSId: 5,
+};
+
+function saveData() {
+  const state = {
+    buildings, vehicleTypes, statuses, vehicles,
+    nextId, nextBId, nextSId,
+    savedAt: Date.now(),
+  };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    setSaveIndicator(true, formatSaveTime(state.savedAt));
+  } catch(e) {
+    setSaveIndicator(false, 'SAVE FAILED');
+  }
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const state = JSON.parse(raw);
+    buildings    = state.buildings    || DEFAULT_STATE.buildings;
+    vehicleTypes = state.vehicleTypes || DEFAULT_STATE.vehicleTypes;
+    statuses     = state.statuses     || DEFAULT_STATE.statuses;
+    vehicles     = state.vehicles     || DEFAULT_STATE.vehicles;
+    nextId       = state.nextId       || DEFAULT_STATE.nextId;
+    nextBId      = state.nextBId      || DEFAULT_STATE.nextBId;
+    nextSId      = state.nextSId      || DEFAULT_STATE.nextSId;
+    setSaveIndicator(true, formatSaveTime(state.savedAt));
+    return true;
+  } catch(e) {
+    return false;
+  }
+}
+
+function saveNow() {
+  saveData();
+  toast('✓ Data saved to browser storage.');
+}
+
+function exportData() {
+  const state = { buildings, vehicleTypes, statuses, vehicles, nextId, nextBId, nextSId, exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'fleetops-backup-' + new Date().toISOString().split('T')[0] + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('✓ Data exported successfully.');
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const state = JSON.parse(e.target.result);
+      if (!state.vehicles || !state.buildings) throw new Error('Invalid file');
+      if (!confirm('This will replace ALL current data. Continue?')) return;
+      buildings    = state.buildings    || DEFAULT_STATE.buildings;
+      vehicleTypes = state.vehicleTypes || DEFAULT_STATE.vehicleTypes;
+      statuses     = state.statuses     || DEFAULT_STATE.statuses;
+      vehicles     = state.vehicles     || DEFAULT_STATE.vehicles;
+      nextId       = state.nextId       || 100;
+      nextBId      = state.nextBId      || 100;
+      nextSId      = state.nextSId      || 100;
+      renderAll();
+      toast('✓ Data imported: ' + vehicles.length + ' vehicles loaded.');
+    } catch(err) {
+      toast('⚠ Import failed — invalid file.', true);
+    }
+    event.target.value = ''; // reset input
+  };
+  reader.readAsText(file);
+}
+
+function resetToDefaults() {
+  if (!confirm('Reset EVERYTHING to factory defaults? This cannot be undone.')) return;
+  buildings    = JSON.parse(JSON.stringify(DEFAULT_STATE.buildings));
+  vehicleTypes = [...DEFAULT_STATE.vehicleTypes];
+  statuses     = JSON.parse(JSON.stringify(DEFAULT_STATE.statuses));
+  vehicles     = JSON.parse(JSON.stringify(DEFAULT_STATE.vehicles));
+  nextId       = DEFAULT_STATE.nextId;
+  nextBId      = DEFAULT_STATE.nextBId;
+  nextSId      = DEFAULT_STATE.nextSId;
+  localStorage.removeItem(STORAGE_KEY);
+  renderAll();
+  toast('↺ Reset to factory defaults.');
+}
+
+function formatSaveTime(ts) {
+  if (!ts) return 'SAVED';
+  const d = new Date(ts);
+  return 'SAVED ' + d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+
+function setSaveIndicator(ok, label) {
+  const el = document.getElementById('saveIndicator');
+  const lbl = document.getElementById('saveLabel');
+  if (!el || !lbl) return;
+  lbl.textContent = label;
+  el.classList.toggle('saved', ok);
+  if (ok) setTimeout(() => el.classList.remove('saved'), 2500);
+}
+
+function renderDataInfo() {
+  const el = document.getElementById('dataInfo');
+  if (!el) return;
+  const raw = localStorage.getItem(STORAGE_KEY);
+  const ts = raw ? JSON.parse(raw).savedAt : null;
+  const sizeKB = raw ? (new Blob([raw]).size / 1024).toFixed(1) : 0;
+  el.innerHTML = `
+    Vehicles: <span>${vehicles.length}</span> &nbsp;|&nbsp;
+    Buildings: <span>${buildings.length}</span> &nbsp;|&nbsp;
+    Statuses: <span>${statuses.length}</span><br>
+    Last saved: <span>${ts ? new Date(ts).toLocaleString() : 'Never'}</span><br>
+    Storage used: <span>${sizeKB} KB</span>
+  `;
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+const loaded = loadData();
+renderAll();
+if (!loaded) toast('ℹ No save found — showing demo data.');
+</script>
+</body>
+</html>
